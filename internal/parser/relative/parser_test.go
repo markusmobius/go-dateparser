@@ -37,3 +37,17 @@ func TestPythonRelativeArithmetic(t *testing.T) {
 		}
 	}
 }
+
+func TestRangeHyphenNotNegativeSign(t *testing.T) {
+	base := time.Date(2025, 1, 15, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct{ input, expected string }{
+		{"in 1-2 hour", "2025-01-15T14:00:00Z"},
+		{"1-2 hour ago", "2025-01-15T10:00:00Z"},
+		{"in -2 hour", "2025-01-15T10:00:00Z"},
+	} {
+		actual := Parse(&setting.Configuration{CurrentTime: base}, tc.input).Time.Format(time.RFC3339)
+		if actual != tc.expected {
+			t.Errorf("%q: got %s, want %s", tc.input, actual, tc.expected)
+		}
+	}
+}
