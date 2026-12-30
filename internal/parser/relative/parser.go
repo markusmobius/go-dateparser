@@ -157,9 +157,14 @@ func allWordsAreUnits(s string) bool {
 func getRelativeDurations(s string, goingForward bool) map[string]float64 {
 	// Extract durations using regex
 	floatDurations := map[string]float64{}
-	for _, parts := range rxRelativePattern.FindAllStringSubmatch(s, -1) {
-		period := parts[2]
-		strValue := strings.ReplaceAll(strings.Join(strings.Fields(parts[1]), ""), ",", ".")
+	for _, loc := range rxRelativePattern.FindAllStringSubmatchIndex(s, -1) {
+		valStart, valEnd := loc[2], loc[3]
+		period := s[loc[4]:loc[5]]
+		strValue := strings.ReplaceAll(strings.Join(strings.Fields(s[valStart:valEnd]), ""), ",", ".")
+		// A leading +/- immediately after a digit (e.g. "in 1-2 hour") is a range separator, not a sign.
+		if (strValue[0] == '+' || strValue[0] == '-') && valStart > 0 && s[valStart-1] >= '0' && s[valStart-1] <= '9' {
+			strValue = strValue[1:]
+		}
 		value, err := strconv.ParseFloat(strValue, 64)
 		if err != nil || math.IsInf(value, 0) || math.IsNaN(value) {
 			return nil
