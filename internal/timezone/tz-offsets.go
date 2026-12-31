@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/markusmobius/go-dateparser/internal/regexp"
 )
@@ -12,6 +14,24 @@ type OffsetData struct {
 	Name   string
 	Regex  *regexp.Regexp
 	Offset int
+}
+
+var easternTime = sync.OnceValues(func() (*time.Location, error) {
+	return time.LoadLocation("America/New_York")
+})
+
+// OffsetAt interprets t's wall clock in the parsed zone. ET follows daylight
+// saving time, while explicit EST and EDT keep their fixed offsets.
+func (tod OffsetData) OffsetAt(t time.Time) int {
+	if tod.Name != "ET" {
+		return tod.Offset
+	}
+	loc, err := easternTime()
+	if err != nil {
+		return tod.Offset // Preserve the fixed offset when zoneinfo is unavailable.
+	}
+	_, offset := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), loc).Zone()
+	return offset
 }
 
 func (tod OffsetData) IsZero() bool {
