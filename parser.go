@@ -356,7 +356,7 @@ func (p *Parser) applyTimezone(iCfg *setting.Configuration, dt date.Date, tz tim
 	var tzOffset int
 
 	if !tz.IsZero() {
-		tzName, tzOffset = tz.Name, tz.Offset
+		tzName, tzOffset = tz.Name, tz.OffsetAt(dt.Time)
 	} else {
 		tzName, tzOffset = dt.Time.In(iCfg.DefaultTimezone).Zone()
 	}

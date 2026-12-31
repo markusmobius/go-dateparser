@@ -804,6 +804,34 @@ func TestParser_Parse_preferDatesFromWithTimezone(t *testing.T) {
 	}
 }
 
+func TestParser_ParseEasternTimeUsesDaylightSavingRules(t *testing.T) {
+	tests := []struct {
+		text   string
+		now    time.Time
+		source dps.PreferredDateSource
+		want   time.Time
+	}{
+		{"11:00am ET", tt(2025, 7, 15, 12), dps.Future, tt(2025, 7, 15, 15)},
+		{"11:00am ET", tt(2025, 1, 15, 12), dps.Future, tt(2025, 1, 15, 16)},
+		{"11:00am ET", tt(2025, 7, 31, 15, 30), dps.Future, tt(2025, 8, 1, 15)},
+		{"11:00am ET", tt(2025, 11, 1, 14, 30), dps.Past, tt(2025, 10, 31, 15)},
+		{"11:00am ET", tt(2025, 3, 8, 17), dps.Future, tt(2025, 3, 9, 15)},
+		{"11:00am EST", tt(2025, 7, 15, 12), dps.Future, tt(2025, 7, 15, 16)},
+		{"11:00am EDT", tt(2025, 1, 15, 12), dps.Future, tt(2025, 1, 15, 15)},
+	}
+
+	for _, test := range tests {
+		parsed, err := dps.Parse(&dps.Configuration{
+			CurrentTime:         test.now,
+			DefaultTimezone:     time.UTC,
+			PreferredDateSource: test.source,
+		}, test.text)
+		if assert.NoError(t, err, test.text) {
+			assert.Equal(t, test.want, parsed.Time.UTC(), "%s from %v", test.text, test.now)
+		}
+	}
+}
+
 func TestParser_Parse_datesWithNoDayOrMonth(t *testing.T) {
 	// Prepare scenarios
 	type testScenario struct {

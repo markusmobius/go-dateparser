@@ -310,7 +310,7 @@ func (p *Parser) Parse(tz timezone.OffsetData) (date.Date, error) {
 
 	// Apply correction for preference of month: beginning, current, end.
 	// Must be done before day so that day is derived from the correct month.
-	dt = p.correctForMonth(dt)
+	dt = p.correctForMonth(dt, tz)
 
 	// Apply correction for preference of day: beginning, current, end
 	dt = p.correctForDay(dt)
@@ -552,7 +552,7 @@ func (p *Parser) correctForTimeFrame(t time.Time, tz timezone.OffsetData) time.T
 	}
 
 	if tokenTimeExist && !tokenYearExist && !tokenMonthExist && !tokenDayExist && !tokenWeekdayExist {
-		tzOffset := tz.Offset
+		tzOffset := tz.OffsetAt(t)
 		if tz.IsZero() && p.Config.DefaultTimezone != nil {
 			_, tzOffset = t.In(p.Config.DefaultTimezone).Zone()
 		}
@@ -583,19 +583,21 @@ func (p *Parser) correctForDay(t time.Time) time.Time {
 	return t
 }
 
-func (p *Parser) correctForMonth(t time.Time) time.Time {
+func (p *Parser) correctForMonth(t time.Time, tz timezone.OffsetData) time.Time {
 	// If month is already provided, no need to change anything
 	_, tokenMonthExist := p.ComponentTokens["month"]
 	if tokenMonthExist {
 		return t
 	}
 
-	// If only a weekday is provided (without year, month, or day), no adjustment is
-	// needed as well, because it's been handled previously by `correctForTimeFrame`
+	// correctForTimeFrame may already have moved a weekday or an explicitly
+	// zoned clock time across a month boundary.
 	_, tokenDayExist := p.ComponentTokens["day"]
 	_, tokenYearExist := p.ComponentTokens["year"]
 	_, tokenWeekdayExist := p.ComponentTokens["weekday"]
-	if tokenWeekdayExist && !tokenYearExist && !tokenMonthExist && !tokenDayExist {
+	_, tokenTimeExist := p.ComponentTokens["time"]
+	zonedTime := tokenTimeExist && !tz.IsZero() && p.Config != nil && p.Config.PreferredMonthOfYear == setting.CurrentMonth
+	if !tokenYearExist && !tokenDayExist && (tokenWeekdayExist || zonedTime) {
 		return t
 	}
 
